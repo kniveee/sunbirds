@@ -321,6 +321,7 @@ impl Platform for Mobile {
          | Tweak::NativeTitlebar
          | Tweak::QuickReactions(_)
          | Tweak::SoundVolume(_)
+         | Tweak::OpenInApp(_)
          | Tweak::SpotifyKeepPlayingInVoice
          | Tweak::SpotifyKeepActivityWhenIdle
          | Tweak::UnlockStreamQuality
