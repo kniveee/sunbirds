@@ -35,7 +35,7 @@ use crate::{
    stream,
    super_reactions,
    user_link,
-   #[cfg(x86_desktop)]
+   #[cfg(all(windows, x86_desktop))]
    open_in_app,
 };
 
