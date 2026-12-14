@@ -32,7 +32,7 @@ struct Options {
    itunes: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Service {
    Spotify,
    Steam,
