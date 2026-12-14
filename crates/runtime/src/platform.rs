@@ -174,6 +174,9 @@ pub enum Tweak {
    QuickReactions(u8),
    /// Discord's own sounds play at this percentage of their volume.
    SoundVolume(u8),
+   /// Rewrites recognized service links passed to the desktop OS opener. Bit 0..4:
+   /// Spotify, Steam, Epic Games, Tidal, Apple Music.
+   OpenInApp(u8),
    StreamCodecs(crate::codecs::Preferences),
 }
 
@@ -215,6 +218,14 @@ impl FromStr for Tweak {
             }
             if let Some(percent) = name.strip_prefix(SOUND_VOLUME) {
                return percent.parse().map(Self::SoundVolume).map_err(drop);
+            }
+            if let Some(mask) = name.strip_prefix("open-in-app:") {
+               let mask = mask.parse::<u8>().map_err(drop)?;
+               return Ok(
+                  ((mask & !0x1F) == 0 && mask != 0)
+                     .then_some(Self::OpenInApp(mask))
+                     .ok_or(())?,
+               );
             }
             let count = name.strip_prefix(QUICK_REACTIONS).ok_or(())?;
             return count.parse().map(Self::QuickReactions).map_err(drop);
@@ -1171,7 +1182,16 @@ pub trait Platform: Sync {
 
 #[cfg(test)]
 mod tests {
-   use super::ShortcutSpec;
+   use super::{ShortcutSpec, Tweak};
+
+   #[test]
+   fn open_in_app_accepts_only_known_nonzero_service_masks() {
+      assert_eq!("open-in-app:1".parse::<Tweak>(), Ok(Tweak::OpenInApp(1)));
+      assert_eq!("open-in-app:31".parse::<Tweak>(), Ok(Tweak::OpenInApp(31)));
+      for invalid in ["open-in-app:0", "open-in-app:32", "open-in-app:256", "open-in-app:nope"] {
+         assert!(invalid.parse::<Tweak>().is_err(), "{invalid}");
+      }
+   }
 
    #[test]
    fn a_shortcut_reads_back_what_its_label_says() {

@@ -1,0 +1,115 @@
+name: Build Open in App plugin
+
+on:
+  push:
+    branches:
+      - open-in-app-rust
+    paths:
+      - '.github/workflows/build-open-in-app.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/plugin-pack/**'
+      - 'crates/sdk/**'
+      - 'crates/sdk-macros/**'
+      - 'wit/**'
+      - 'plugins/Cargo.toml'
+      - 'plugins/rust-toolchain.toml'
+      - 'plugins/open-in-app/**'
+      - 'crates/runtime/src/**'
+      - 'crates/runtime-desktop/src/**'
+      - 'crates/ui-desktop/src/**'
+      - 'crates/loader/**'
+      - 'crates/inject/**'
+      - 'crates/sigs/src/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: open-in-app-rust
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-11-20
+          targets: wasm32-unknown-unknown
+
+      - name: Install Binaryen with the required optimizer flags
+        env:
+          BINARYEN_VERSION: "132"
+        run: |
+          set -euo pipefail
+          base="https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}"
+          archive="binaryen-version_${BINARYEN_VERSION}-x86_64-linux.tar.gz"
+          curl -fsSL --retry 3 "${base}/${archive}" -o "${RUNNER_TEMP}/${archive}"
+          curl -fsSL --retry 3 "${base}/${archive}.sha256" -o "${RUNNER_TEMP}/${archive}.sha256"
+          expected="$(awk '{print $1}' "${RUNNER_TEMP}/${archive}.sha256")"
+          echo "${expected}  ${RUNNER_TEMP}/${archive}" | sha256sum --check
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/binaryen-version_${BINARYEN_VERSION}/bin" >> "${GITHUB_PATH}"
+          "${RUNNER_TEMP}/binaryen-version_${BINARYEN_VERSION}/bin/wasm-opt" --version
+
+      - name: Build Sunbird WebAssembly component
+        run: |
+          mkdir -p dist
+          cargo run --release --manifest-path Cargo.toml -p plugin-pack -- plugins/open-in-app --out dist
+          test -s dist/open-in-app.wasm
+          file dist/open-in-app.wasm
+          ls -lh dist/open-in-app.wasm
+
+      - name: Upload installable plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-in-app-wasm
+          path: dist/open-in-app.wasm
+          if-no-files-found: error
+          retention-days: 7
+
+  build-windows-host:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: open-in-app-rust
+
+      - name: Install MinGW toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils
+
+      - name: Install Rust GNU toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup target add x86_64-pc-windows-gnu --toolchain stable-x86_64-pc-windows-gnu
+
+      - name: Build patched Windows host
+        shell: pwsh
+        run: |
+          if (-not (Get-Command gcc.exe -ErrorAction SilentlyContinue)) {
+            $mingw = "C:\msys64\mingw64\bin"
+            if (Test-Path $mingw) { $env:PATH = "$mingw;$env:PATH" }
+          }
+          gcc --version
+          cargo +stable-x86_64-pc-windows-gnu build --release -p phoenix-loader -p phoenix-inject
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist\windows | Out-Null
+          Copy-Item target\release\phoenix.dll dist\windows\phoenix.dll
+          Copy-Item target\release\phoenix-inject.exe dist\windows\phoenix-inject.exe
+
+      - name: Upload patched Windows host
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunbird-windows-host
+          path: dist/windows/*
+          if-no-files-found: error
+          retention-days: 7

@@ -73,6 +73,8 @@ mod notices;
 mod observers;
 mod onboarding;
 mod os;
+#[cfg(all(windows, x86_desktop))]
+mod open_in_app;
 mod pending_delete;
 mod reactions;
 #[cfg(any(x86_desktop, target_os = "macos"))]
@@ -1079,6 +1081,8 @@ impl Platform for Desktop {
          Tweak::ExpandProfileRoles => Hold::ExpandRoles,
          Tweak::StayAfterForward => Hold::StayAfterForward,
          Tweak::OpenUnloadedUsers => Hold::OpenUnloadedUsers,
+         Tweak::OpenInApp(mask) if cfg!(all(windows, x86_desktop)) => Hold::OpenInApp(mask),
+         Tweak::OpenInApp(_) => return Err(UiRefusal::NotOnThisPlatform),
          Tweak::SuperReactions => Hold::SuperReactions,
          Tweak::SpotifyKeepPlayingInVoice => Hold::Spotify(spotify::Tweak::NoAutoPause),
          Tweak::SpotifyKeepActivityWhenIdle => Hold::Spotify(spotify::Tweak::IdleActivity),

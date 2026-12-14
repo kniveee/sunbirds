@@ -513,7 +513,17 @@ impl Permissions {
    /// or any web link with `http`.
    #[must_use]
    pub fn link(&self, url: &str) -> bool {
+      // App links are not web URLs, so url_hosts() cannot authorize them.
+      // Keep this allowlist in sync with phoenix-ui-desktop::open_url.
+      const APP_LINKS: [&str; 5] = [
+         "spotify://",
+         "steam://",
+         "com.epicgames.launcher://",
+         "tidal://",
+         "itunes://",
+      ];
       url.starts_with("discord://")
+         || APP_LINKS.iter().any(|scheme| url.starts_with(scheme))
          || url_hosts(url).is_some_and(|found| self.refused(&found).is_none())
    }
 
@@ -579,6 +589,28 @@ mod tests {
       assert!(!none.link("file:///C:/Windows/notepad.exe"));
       let http = Permissions::Declared(BTreeSet::from([Permission::Http]));
       assert!(http.link("https://lens.google.com/uploadbyurl?url=x"));
+   }
+
+   #[test]
+   fn app_links_allow_only_registered_schemes() {
+      let none = Permissions::Declared(BTreeSet::new());
+      for url in [
+         "spotify://track/123",
+         "steam://openurl/https://store.steampowered.com/app/1",
+         "com.epicgames.launcher://store/game",
+         "tidal://track/123",
+         "itunes://music.apple.com/us/album/example/123",
+      ] {
+         assert!(none.link(url), "{url}");
+      }
+      for url in [
+         "spotifyx://track/123",
+         "file:///C:/Windows/notepad.exe",
+         "javascript:alert(1)",
+         "https://example.com/",
+      ] {
+         assert!(!none.link(url), "{url}");
+      }
    }
 
    #[test]

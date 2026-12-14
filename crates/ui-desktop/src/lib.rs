@@ -404,12 +404,22 @@ pub fn pick_plugin_file() -> Option<(String, Vec<u8>)> {
    Some((name, bytes))
 }
 
-/// Opens `url` in the system's default browser / handler.
+const ALLOWED_APP_SCHEMES: [&str; 5] = [
+   "spotify://",
+   "steam://",
+   "com.epicgames.launcher://",
+   "tidal://",
+   "itunes://",
+];
+
+/// Opens a web URL or one of the explicitly supported desktop app links in its OS handler.
 pub fn open_url(url: &str) -> Result<(), Error> {
-   if !url.starts_with("https://") && !url.starts_with("http://") && !url.starts_with("discord://")
+   if !["https://", "http://", "discord://"].iter().any(|scheme| url.starts_with(scheme))
+      && !ALLOWED_APP_SCHEMES.iter().any(|scheme| url.starts_with(scheme))
+      || url.bytes().any(|byte| byte.is_ascii_control() || byte.is_ascii_whitespace())
    {
       return Err(Error::Platform {
-         message: format!("refusing to open non-web URL: {url}"),
+         message: format!("refusing to open unsupported URL scheme: {url}"),
       });
    }
    Os::open(url)
@@ -541,6 +551,21 @@ mod tests {
    fn rejects_unsafe_url_schemes() {
       assert!(open_url("file:///C:/Windows/notepad.exe").is_err());
       assert!(open_url("javascript:alert(1)").is_err());
+      assert!(open_url("spotifyx://track/123").is_err());
+      assert!(open_url("spotify://track/123\n").is_err());
+   }
+
+   #[test]
+   fn allows_supported_app_schemes() {
+      for url in [
+         "spotify://track/123",
+         "steam://openurl/https://steamcommunity.com/id/example",
+         "com.epicgames.launcher://store/game",
+         "tidal://track/123",
+         "itunes://music.apple.com/us/album/example/123",
+      ] {
+         assert!(ALLOWED_APP_SCHEMES.iter().any(|scheme| url.starts_with(scheme)));
+      }
    }
 
    #[test]
