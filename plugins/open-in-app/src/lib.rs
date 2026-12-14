@@ -16,6 +16,10 @@ use sunbird::plugin::{
       open_url,
       toast,
    },
+   tweaks::{
+      Held,
+      take,
+   },
 };
 
 #[derive(sunbird_sdk::Settings)]
@@ -71,6 +75,7 @@ impl Service {
 
 thread_local! {
    static ACTION: RefCell<Option<Action>> = const { RefCell::new(None) };
+   static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
 }
 
 fn split_url(url: &str) -> Option<(&str, &str)> {
@@ -228,12 +233,25 @@ struct OpenInApp;
    platform: "windows",
    settings: Options,
    grants: [http],
-   description: "Opens Spotify, Steam, Epic Games, Tidal and Apple Music links in their desktop apps from a message menu",
-   version: "0.1.1",
+   description: "Opens supported Spotify, Steam, Epic Games, Tidal and Apple Music links in their desktop apps when clicked",
+   version: "0.2.0",
    author: "Sunbird contributors",
 )]
 impl Plugin for OpenInApp {
    async fn init() -> Result<(), String> {
+      let options = Options::load();
+      let mask = u8::from(options.spotify)
+         | (u8::from(options.steam) << 1)
+         | (u8::from(options.epic) << 2)
+         | (u8::from(options.tidal) << 3)
+         | (u8::from(options.itunes) << 4);
+      if mask != 0 {
+         match take(&format!("open-in-app:{mask}")) {
+            Ok(held) => HELD.set(Some(held)),
+            Err(err) => toast(&format!("Automatic link opening is unavailable: {}", err.name())),
+         }
+      }
+
       let action = add_message_action(0, &MessageAction {
          row: Choice {
             label: "Open link in app".to_owned(),
