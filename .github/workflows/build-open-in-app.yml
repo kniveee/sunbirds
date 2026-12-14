@@ -1,0 +1,56 @@
+name: Build Open in App plugin
+
+on:
+  push:
+    branches:
+      - open-in-app-rust
+    paths:
+      - '.github/workflows/build-open-in-app.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/plugin-pack/**'
+      - 'crates/sdk/**'
+      - 'crates/sdk-macros/**'
+      - 'wit/**'
+      - 'plugins/Cargo.toml'
+      - 'plugins/rust-toolchain.toml'
+      - 'plugins/open-in-app/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: open-in-app-rust
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-11-20
+          targets: wasm32-unknown-unknown
+
+      - name: Install Binaryen
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes binaryen
+
+      - name: Build Sunbird WebAssembly component
+        run: |
+          mkdir -p dist
+          cargo run --release --manifest-path Cargo.toml -p plugin-pack -- plugins/open-in-app --out dist
+          test -s dist/open-in-app.wasm
+          file dist/open-in-app.wasm
+          ls -lh dist/open-in-app.wasm
+
+      - name: Upload installable plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-in-app-wasm
+          path: dist/open-in-app.wasm
+          if-no-files-found: error
+          retention-days: 7
