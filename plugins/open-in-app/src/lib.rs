@@ -229,7 +229,7 @@ struct OpenInApp;
    settings: Options,
    grants: [http],
    description: "Opens Spotify, Steam, Epic Games, Tidal and Apple Music links in their desktop apps from a message menu",
-   version: "0.1.0",
+   version: "0.1.1",
    author: "Sunbird contributors",
 )]
 impl Plugin for OpenInApp {
