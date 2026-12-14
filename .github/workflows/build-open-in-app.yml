@@ -95,12 +95,16 @@ jobs:
       - name: Build patched Windows host
         shell: pwsh
         run: |
-          $env:PATH = "$env:MSYS2_PATH\mingw64\bin;$env:PATH"
+          if (-not (Get-Command gcc.exe -ErrorAction SilentlyContinue)) {
+            $mingw = "C:\msys64\mingw64\bin"
+            if (Test-Path $mingw) { $env:PATH = "$mingw;$env:PATH" }
+          }
+          gcc --version
           cargo +stable-x86_64-pc-windows-gnu build --release -p phoenix-loader -p phoenix-inject
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist\windows | Out-Null
-          Copy-Item target\x86_64-pc-windows-gnu\release\phoenix.dll dist\windows\phoenix.dll
-          Copy-Item target\x86_64-pc-windows-gnu\release\phoenix-inject.exe dist\windows\phoenix-inject.exe
+          Copy-Item target\release\phoenix.dll dist\windows\phoenix.dll
+          Copy-Item target\release\phoenix-inject.exe dist\windows\phoenix-inject.exe
 
       - name: Upload patched Windows host
         uses: actions/upload-artifact@v4
