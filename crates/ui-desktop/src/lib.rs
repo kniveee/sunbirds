@@ -552,7 +552,7 @@ mod tests {
       assert!(open_url("file:///C:/Windows/notepad.exe").is_err());
       assert!(open_url("javascript:alert(1)").is_err());
       assert!(open_url("spotifyx://track/123").is_err());
-      assert!(open_url("spotify://track/123\\n").is_err());
+      assert!(open_url("spotify://track/123\n").is_err());
    }
 
    #[test]
