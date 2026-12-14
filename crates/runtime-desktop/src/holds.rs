@@ -35,6 +35,8 @@ use crate::{
    stream,
    super_reactions,
    user_link,
+   #[cfg(x86_desktop)]
+   open_in_app,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -48,6 +50,7 @@ pub enum Hold {
    ExpandRoles,
    StayAfterForward,
    OpenUnloadedUsers,
+   OpenInApp(u8),
    SuperReactions,
    QuickReactions(u8),
    SoundVolume(u8),
@@ -82,6 +85,7 @@ impl Hold {
          Self::ExpandRoles => "profile roles",
          Self::StayAfterForward => "forwarding",
          Self::OpenUnloadedUsers => "user links",
+         Self::OpenInApp(_) => "app link opener",
          Self::SuperReactions => "super reactions",
          Self::QuickReactions(_) => "quick reactions",
          Self::SoundVolume(_) => "sound volume",
@@ -137,6 +141,10 @@ pub fn take(owner: &str, hold: Hold) -> Option<u64> {
       Hold::ExpandRoles => roles::acquire(),
       Hold::StayAfterForward => forward::acquire(),
       Hold::OpenUnloadedUsers => user_link::acquire(),
+      #[cfg(all(windows, x86_desktop))]
+      Hold::OpenInApp(_) => open_in_app::ready(),
+      #[cfg(not(all(windows, x86_desktop)))]
+      Hold::OpenInApp(_) => false,
       #[cfg(all(target_os = "linux", x86_desktop))]
       Hold::WheelLineHeight => wheel::acquire(),
       #[cfg(not(all(target_os = "linux", x86_desktop)))]
@@ -217,6 +225,7 @@ fn drop_where(gone: impl Fn(&Held) -> bool) {
          },
          Hold::StayAfterForward => forward::release(),
          Hold::OpenUnloadedUsers => user_link::release(),
+         Hold::OpenInApp(_) => {},
          Hold::ExpandRoles => roles::release(),
          #[cfg(all(target_os = "linux", x86_desktop))]
          Hold::WheelLineHeight => wheel::release(),
@@ -286,4 +295,11 @@ fn apply(held: &[Held]) {
       if let Hold::HiddenRow(row) = entry.hold { Some(row) } else { None }
    }));
    phoenix_ui_desktop::take_f1(held.iter().any(|entry| entry.hold == Hold::NoF1));
+   #[cfg(all(windows, x86_desktop))]
+   open_in_app::enable(held.iter().fold(0, |mask, entry| {
+      match entry.hold {
+         Hold::OpenInApp(service_mask) => mask | service_mask,
+         _ => mask,
+      }
+   }));
 }
