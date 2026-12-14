@@ -1,7 +1,7 @@
 # Open in App
 
-Opens supported service links in their native desktop applications from the message context menu.
+Automatically opens supported service links in their native Windows apps when they are clicked in Discord, without requiring a context-menu selection. The message context menu remains available as a manual fallback.
 
-Supported integrations: Spotify, Steam, Epic Games, Tidal, and Apple Music. Each integration can be toggled independently in the plugin settings. Spotify and Steam short links are resolved before opening.
+Supported integrations: Spotify, Steam, Epic Games, Tidal, and Apple Music. Each integration can be toggled independently in plugin settings. Spotify and Steam short links can still be opened manually through the message menu; the automatic Windows shell interception only rewrites canonical service URLs.
 
-This first native port targets Windows desktop. It intentionally uses a message context-menu action rather than intercepting Discord's normal left-click handler; Sunbird's public plugin API does not currently expose that click callback. The connected-account profile shortcut from Vencord is not included in this initial port.
+The Windows desktop host is patched at its `ShellExecuteW` boundary. The plugin holds the host interception only while it is loaded, and the per-service settings determine which domains are rewritten.
