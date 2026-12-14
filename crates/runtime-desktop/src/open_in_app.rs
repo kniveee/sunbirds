@@ -76,14 +76,10 @@ pub fn install() {
       return;
    }
 
+   let detour = NonNull::new(shell_execute_detour as *const () as *mut c_void)
+      .expect("a function pointer is non-null");
    // SAFETY: the target is ShellExecuteW, and the detour has the same Win64 ABI.
-   let hook = unsafe {
-      ShadowHook::attach_into(
-         target,
-         shell_execute_detour as *const () as *mut c_void,
-         &ORIGINAL,
-      )
-   };
+   let hook = unsafe { ShadowHook::attach_into(target, detour, &ORIGINAL) };
    match hook {
       Ok(hook) => {
          let _ = HOOK.set(hook);
