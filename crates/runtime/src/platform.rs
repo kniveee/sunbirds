@@ -174,6 +174,9 @@ pub enum Tweak {
    QuickReactions(u8),
    /// Discord's own sounds play at this percentage of their volume.
    SoundVolume(u8),
+   /// Rewrites recognized service links passed to the desktop OS opener. Bit 0..4:
+   /// Spotify, Steam, Epic Games, Tidal, Apple Music.
+   OpenInApp(u8),
    StreamCodecs(crate::codecs::Preferences),
 }
 
@@ -215,6 +218,12 @@ impl FromStr for Tweak {
             }
             if let Some(percent) = name.strip_prefix(SOUND_VOLUME) {
                return percent.parse().map(Self::SoundVolume).map_err(drop);
+            }
+            if let Some(mask) = name.strip_prefix("open-in-app:") {
+               let mask = mask.parse::<u8>().map_err(drop)?;
+               return ((mask & !0x1F) == 0 && mask != 0)
+                  .then_some(Self::OpenInApp(mask))
+                  .ok_or(())?;
             }
             let count = name.strip_prefix(QUICK_REACTIONS).ok_or(())?;
             return count.parse().map(Self::QuickReactions).map_err(drop);
