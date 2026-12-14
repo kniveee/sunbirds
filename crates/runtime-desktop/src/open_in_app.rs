@@ -15,7 +15,7 @@ use std::{
    },
 };
 
-use phoenix_hook::shadowhook::ShadowHook;
+use phoenix_hook::shadowhook::{self, ShadowHook};
 
 static HOOK: OnceLock<ShadowHook> = OnceLock::new();
 static ORIGINAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
@@ -71,7 +71,7 @@ pub fn install() {
       return;
    };
 
-   if let Err(err) = ShadowHook::init() {
+   if let Err(err) = shadowhook::init() {
       log::warn!("open in app: could not initialize the Windows hook backend: {err}");
       return;
    }
