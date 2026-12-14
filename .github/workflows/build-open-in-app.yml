@@ -47,7 +47,7 @@ jobs:
           echo "${expected}  ${RUNNER_TEMP}/${archive}" | sha256sum --check
           tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
           echo "${RUNNER_TEMP}/binaryen-version_${BINARYEN_VERSION}/bin" >> "${GITHUB_PATH}"
-          wasm-opt --version
+          "${RUNNER_TEMP}/binaryen-version_${BINARYEN_VERSION}/bin/wasm-opt" --version
 
       - name: Build Sunbird WebAssembly component
         run: |
