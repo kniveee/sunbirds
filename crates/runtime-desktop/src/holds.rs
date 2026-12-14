@@ -35,9 +35,10 @@ use crate::{
    stream,
    super_reactions,
    user_link,
-   #[cfg(all(windows, x86_desktop))]
-   open_in_app,
 };
+
+#[cfg(all(windows, x86_desktop))]
+use crate::open_in_app;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Hold {
