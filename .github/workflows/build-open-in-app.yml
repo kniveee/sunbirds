@@ -15,6 +15,12 @@ on:
       - 'plugins/Cargo.toml'
       - 'plugins/rust-toolchain.toml'
       - 'plugins/open-in-app/**'
+      - 'crates/runtime/src/**'
+      - 'crates/runtime-desktop/src/**'
+      - 'crates/ui-desktop/src/**'
+      - 'crates/loader/**'
+      - 'crates/inject/**'
+      - 'crates/sigs/src/**'
 
 permissions:
   contents: read
@@ -62,5 +68,44 @@ jobs:
         with:
           name: open-in-app-wasm
           path: dist/open-in-app.wasm
+          if-no-files-found: error
+          retention-days: 7
+
+  build-windows-host:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: open-in-app-rust
+
+      - name: Install MinGW toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils
+
+      - name: Install Rust GNU toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup target add x86_64-pc-windows-gnu --toolchain stable-x86_64-pc-windows-gnu
+
+      - name: Build patched Windows host
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:MSYS2_PATH\mingw64\bin;$env:PATH"
+          cargo +stable-x86_64-pc-windows-gnu build --release -p phoenix-loader -p phoenix-inject
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist\windows | Out-Null
+          Copy-Item target\x86_64-pc-windows-gnu\release\phoenix.dll dist\windows\phoenix.dll
+          Copy-Item target\x86_64-pc-windows-gnu\release\phoenix-inject.exe dist\windows\phoenix-inject.exe
+
+      - name: Upload patched Windows host
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunbird-windows-host
+          path: dist/windows/*
           if-no-files-found: error
           retention-days: 7
