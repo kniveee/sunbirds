@@ -1180,7 +1180,16 @@ pub trait Platform: Sync {
 
 #[cfg(test)]
 mod tests {
-   use super::ShortcutSpec;
+   use super::{ShortcutSpec, Tweak};
+
+   #[test]
+   fn open_in_app_accepts_only_known_nonzero_service_masks() {
+      assert_eq!("open-in-app:1".parse::<Tweak>(), Ok(Tweak::OpenInApp(1)));
+      assert_eq!("open-in-app:31".parse::<Tweak>(), Ok(Tweak::OpenInApp(31)));
+      for invalid in ["open-in-app:0", "open-in-app:32", "open-in-app:256", "open-in-app:nope"] {
+         assert!(invalid.parse::<Tweak>().is_err(), "{invalid}");
+      }
+   }
 
    #[test]
    fn a_shortcut_reads_back_what_its_label_says() {
